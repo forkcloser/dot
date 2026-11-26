@@ -207,17 +207,16 @@ func version() (string, error) {
 // has them, and returns whether out got a rendering and the status to exit
 // with.
 //
-// As with Graphviz's dot, a graph that fails to lay out or render, or that
-// Graphviz reports an error about while it draws it, does not stop the
-// graphs after it; a part of the text that does not parse does, since
-// nothing can be read past it. Either makes the status a failure, with what
-// was rendered before written all the same.
+// As with Graphviz's dot, a graph that fails does not stop the graphs after
+// it; a part of the text that does not parse does, since nothing can be read
+// past it. Either makes the status a failure, with what was rendered before
+// written all the same.
 //
 // A write to out that fails ends the drawing too, and out then counts as
 // having got nothing: the error is out's and not a graph's, and no graph
 // after it can make whole what out holds.
 func draw(ctx context.Context, opt options, src []byte, out, stderr io.Writer) (wrote bool, status int) {
-	var engine *graphviz.Graphviz
+	var engine *gvc.Context
 
 	sink := &recorder{to: out}
 
@@ -234,15 +233,19 @@ func draw(ctx context.Context, opt options, src []byte, out, stderr io.Writer) (
 			return wrote, statusFailed
 		}
 
-		if engine, err = started(ctx, engine, opt); err != nil {
-			_ = graph.Close()
+		if engine == nil {
+			// Started at the first graph: an input with nothing to draw
+			// starts none.
+			if engine, err = gvc.New(ctx); err != nil {
+				_ = graph.Close()
 
-			fmt.Fprintln(stderr, "dot: start graphviz:", err)
+				fmt.Fprintln(stderr, "dot: start graphviz:", err)
 
-			return wrote, statusFailed
+				return wrote, statusFailed
+			}
 		}
 
-		err = engine.Render(ctx, graph, opt.format, sink)
+		rendered, err := one(ctx, engine, graph, opt, sink)
 		_ = graph.Close()
 
 		if sink.err != nil {
@@ -251,13 +254,10 @@ func draw(ctx context.Context, opt options, src []byte, out, stderr io.Writer) (
 			return false, statusFailed
 		}
 
-		// An error that is gvc.ErrReported came after the whole rendering.
-		if err == nil || errors.Is(err, gvc.ErrReported) {
-			wrote = true
-		}
+		wrote = wrote || rendered
 
 		if err != nil {
-			fmt.Fprintln(stderr, "dot: render:", err)
+			fmt.Fprintln(stderr, "dot:", err)
 
 			status = statusFailed
 		}
@@ -266,22 +266,43 @@ func draw(ctx context.Context, opt options, src []byte, out, stderr io.Writer) (
 	return wrote, status
 }
 
-// started is engine, or, when there is none yet, a new one that lays out
-// as opt asks: an input with nothing to draw starts none.
-func started(ctx context.Context, engine *graphviz.Graphviz, opt options) (*graphviz.Graphviz, error) {
-	if engine != nil {
-		return engine, nil
-	}
+// one lays graph out and renders it to out, and returns whether out got the
+// rendering, and the graph's error.
+//
+// It is the sequence of Graphviz's dot (cmd/dot/dot.c): a graph whose
+// layout reports an error is not rendered, laid out as it is, and an error
+// reported during the render comes after the whole rendering, which out
+// has. The module is held from the layout to its free, since Graphviz
+// renders the graph it laid out last: no other layout in the process comes
+// between the two.
+func one(
+	ctx context.Context,
+	engine *gvc.Context,
+	graph *graphviz.Graph,
+	opt options,
+	out io.Writer,
+) (rendered bool, err error) {
+	err = gvc.Exclusive(ctx, func() (err error) {
+		// A layout that reported an error is on the graph, to free like any
+		// other.
+		defer func() { err = errors.Join(err, engine.FreeLayout(ctx, graph)) }()
 
-	engine, err := graphviz.New(ctx)
-	if err != nil {
-		//nolint:wrapcheck // draw says what failed
-		return nil, err
-	}
+		if err = engine.Layout(ctx, graph, string(opt.layout)); err != nil {
+			return fmt.Errorf("layout: %w", err)
+		}
 
-	engine.SetLayout(opt.layout)
+		err = engine.RenderData(ctx, graph, string(opt.format), out)
+		rendered = err == nil || errors.Is(err, gvc.ErrReported)
 
-	return engine, nil
+		if err != nil {
+			return fmt.Errorf("render: %w", err)
+		}
+
+		return nil
+	})
+
+	//nolint:wrapcheck // the function's errors, wrapped where they are made, or the context's own
+	return rendered, err
 }
 
 // recorder is a writer that keeps the first error of the one behind it.
