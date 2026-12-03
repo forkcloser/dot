@@ -882,14 +882,15 @@ func TestAReportedErrorIsWrittenOnlyPastTheLayout(t *testing.T) {
 
 	for name, tc := range map[string]struct {
 		text    string
+		stage   string
 		said    string
 		unsaid  string
 		written bool
 	}{
-		"at the layout":     {`digraph { n [shape=record, label="{a|"] }`, atLayout, atRender, false},
-		"during the render": {`digraph { a -> b [style="dashed(1"] }`, atRender, atLayout, true},
+		"at the layout":     {`digraph { n [shape=record, label="{a|"] }`, "layout", atLayout, atRender, false},
+		"during the render": {`digraph { a -> b [style="dashed(1"] }`, "render", atRender, atLayout, true},
 		"at both": {
-			`digraph { n [shape=record, label="{a|"]; a -> b [style="dashed(1"] }`, atLayout, atRender, false,
+			`digraph { n [shape=record, label="{a|"]; a -> b [style="dashed(1"] }`, "layout", atLayout, atRender, false,
 		},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -911,9 +912,12 @@ func TestAReportedErrorIsWrittenOnlyPastTheLayout(t *testing.T) {
 				)
 			}
 
-			if !strings.HasPrefix(onStdout.stderr, "dot: ") || !strings.Contains(onStdout.stderr, tc.said) ||
+			// The message names the step that reported it.
+			begins := "dot: " + tc.stage + ": "
+			if !strings.HasPrefix(onStdout.stderr, begins) || !strings.Contains(onStdout.stderr, tc.said) ||
 				strings.Contains(onStdout.stderr, tc.unsaid) {
-				t.Fatalf("stderr is %q, want Graphviz's message %q and no %q", onStdout.stderr, tc.said, tc.unsaid)
+				t.Fatalf("stderr is %q, want %q, Graphviz's message %q and no %q",
+					onStdout.stderr, begins, tc.said, tc.unsaid)
 			}
 
 			out := filepath.Join(dir, "out.svg")
