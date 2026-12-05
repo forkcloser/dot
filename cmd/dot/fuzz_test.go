@@ -5,9 +5,9 @@ package main
 // on stdout and nothing on stderr, or 1 with "dot: " on stderr. An exit 0
 // with nothing on stdout is a text with no graph in it, and only that. An
 // exit 1 has a rendering on stdout only when the text begins with a graph:
-// one drawn before a part that failed, or one Graphviz reported an error
-// about while it drew on. Under -o the path holds a rendering when stdout
-// had one, and is as it was when it had none.
+// one drawn before or after a part that failed, or one Graphviz reported an
+// error about while it rendered it. Under -o the path holds a rendering
+// when stdout had one, and is as it was when it had none.
 
 import (
 	"bytes"

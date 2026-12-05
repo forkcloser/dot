@@ -27,7 +27,7 @@ dot [-K engine] [-T format] [-o path] [input]
 Flags take Graphviz's glued form (`-Tpng`, `-oout.png`) as well as the spaced
 one. `-?`, or `-h`, prints the usage. `-V` prints the version, one line on
 standard error as Graphviz's `dot` prints its own and in the same shape,
-`dot - graphviz version 16.1.1 (forkcloser/dot v1.5.0)`: the Graphviz release
+`dot - graphviz version 16.1.2 (forkcloser/dot v1.5.0)`: the Graphviz release
 the engine embeds, then this command's version where Graphviz's `dot` has its
 build date. The first of these flags on the command line is the whole
 command, as with Graphviz's `dot`: what follows it is not read.
@@ -36,11 +36,13 @@ The exit statuses are those of Graphviz's `dot`: 0 on success, 2 when the
 input cannot be read (a file that is not there or may not be opened), and 1
 for every other failure: a flag, a format or a layout the command does not
 know, a graph that does not parse, a rendering that fails, an output that
-cannot be written. An error Graphviz reports while it goes on drawing (a
-record or HTML label it cannot read) is a status 1 with the rendering written
-all the same. An input with no graph in it, empty or comments alone, is
-nothing to draw: status 0 and nothing written, no output file made or
-replaced.
+cannot be written. An error Graphviz reports and goes on past is a status 1
+too, and what is written depends on when it came, as with Graphviz's `dot`
+from 16.1.2: a graph whose layout reports one (a record or HTML label it
+cannot read) is not written, and one whose render reports one (a style it
+cannot read) is written whole. An input with no graph in it, empty or
+comments alone, is nothing to draw: status 0 and nothing written, no output
+file made or replaced.
 
 An input may hold several graphs. Each is drawn, one after the other, to
 standard output or into the `-o` file. A part that does not parse ends the

@@ -418,22 +418,36 @@ func exitCode(err error) int {
 	return 0
 }
 
+// nativeStderr is what a command that exited with err said on standard
+// error, with this command's line endings.
+func nativeStderr(err error) string {
+	if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+		return string(nativeText(exit.Stderr))
+	}
+
+	return ""
+}
+
 // An input may hold several graphs, and each is drawn, one after the other.
 // A part that does not parse ends the drawing with status 1 and the graphs
-// before it written; a graph Graphviz reports an error about is written and
-// the ones after it too, with status 1.
+// before it written. A graph whose layout reports an error is not written,
+// and one whose render reports one is; either way the ones after it are
+// drawn, with status 1.
 //
 // Where each graph starts on a line of its own, the count and the status
 // are those of Graphviz's dot. Two things it does are not followed: it
 // loses a graph that starts on the line another ends on; and once a graph
 // names a layout it does not have, it skips each graph after it, good as it
 // is, until one names a layout of its own, and draws from that one on.
-// Each case says what Graphviz's dot 16.1.1 does with it, and the native
+// Each case says what Graphviz's dot 16.1.2 does with it, and the native
 // dot is held to that, so that a release that does otherwise is noticed.
 func TestEveryGraphOfTheInputIsDrawn(t *testing.T) {
 	t.Parallel()
 
-	const badLabel = `a [shape=record, label="{a|"]`
+	const (
+		badLabel = `a [shape=record, label="{a|"]`
+		badStyle = `a -> b [style="dashed(1"]`
+	)
 
 	for name, tc := range map[string]struct {
 		text   string
@@ -450,8 +464,10 @@ func TestEveryGraphOfTheInputIsDrawn(t *testing.T) {
 		"the second does not parse":    {"digraph { a }\ndigraph { b -> }\ndigraph { c }\n", 1, 1, "syntax error in line 2", outcome{1, 1}},
 		"a word after the graph":       {"digraph { a }\nnonsense\n", 1, 1, "syntax error in line 2", outcome{1, 1}},
 		"the first does not parse":     {"digraph { a -> }\ndigraph { b }\n", 0, 1, "syntax error in line 1", outcome{0, 1}},
-		"the first is reported about":  {"digraph { " + badLabel + " }\ndigraph { b }\n", 2, 1, "bad label format", outcome{2, 1}},
-		"the second is reported about": {"digraph { b }\ndigraph { " + badLabel + " }\n", 2, 1, "bad label format", outcome{2, 1}},
+		"the first's layout reports":   {"digraph { " + badLabel + " }\ndigraph { b }\n", 1, 1, "bad label format", outcome{1, 1}},
+		"the second's layout reports":  {"digraph { b }\ndigraph { " + badLabel + " }\n", 1, 1, "bad label format", outcome{1, 1}},
+		"the first's render reports":   {"digraph { " + badStyle + " }\ndigraph { c }\n", 2, 1, "unmatched", outcome{2, 1}},
+		"the second's render reports":  {"digraph { c }\ndigraph { " + badStyle + " }\n", 2, 1, "unmatched", outcome{2, 1}},
 		"the only one names no layout": {"digraph { layout=nope; a }\n", 0, 1, "nope", outcome{0, 1}},
 		"the first names no layout":    {"digraph { layout=nope; a }\ndigraph { b }\n", 1, 1, "nope", outcome{0, 1}},
 		"a layout nobody has, then three": {
@@ -538,7 +554,7 @@ func TestEveryGraphIsLaidOutAsAsked(t *testing.T) {
 }
 
 // With -o and several graphs, the file holds every rendering: what standard
-// output would have held. Graphviz's dot 16.1.1 writes the first graph into
+// output would have held. Graphviz's dot 16.1.2 writes the first graph into
 // the file and the others to standard output, which is not followed; the
 // native dot is held to it, so that a release that does otherwise is
 // noticed.
@@ -848,54 +864,93 @@ func firstBytes(data []byte) string {
 	return string(data)
 }
 
-// A label Graphviz cannot read is reported while the graph is drawn all the
-// same, with the label as text: the rendering is whole, on standard output
-// and at -o alike, the message is on standard error and the exit status is
-// 1, as dot's is.
-func TestReportedErrorWritesTheRenderingAndExitsOne(t *testing.T) {
+// An error Graphviz reports and goes on past is a status 1 with its message
+// on standard error, and what is written depends on when it came, as with
+// Graphviz's dot: at the layout (a label it cannot read) the graph is not
+// rendered, nothing is written and the file at -o stays as it was; during
+// the render (a style it cannot read) the rendering is whole, on standard
+// output and at -o alike. A graph with both is not rendered, so the
+// layout's message is the only one.
+func TestAReportedErrorIsWrittenOnlyPastTheLayout(t *testing.T) {
 	t.Parallel()
 
-	const reported = `digraph { n [shape=record, label="{a|"] }`
+	const (
+		previous = "previous"
+		atLayout = "bad label format"
+		atRender = "unmatched"
+	)
 
-	dir := t.TempDir()
+	for name, tc := range map[string]struct {
+		text    string
+		said    string
+		unsaid  string
+		written bool
+	}{
+		"at the layout":     {`digraph { n [shape=record, label="{a|"] }`, atLayout, atRender, false},
+		"during the render": {`digraph { a -> b [style="dashed(1"] }`, atRender, atLayout, true},
+		"at both": {
+			`digraph { n [shape=record, label="{a|"]; a -> b [style="dashed(1"] }`, atLayout, atRender, false,
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
 
-	onStdout := dot(t, dir, reported, "-Tsvg")
-	if onStdout.code != 1 {
-		t.Fatalf("exit %d, want 1\nstdout %q\nstderr %q", onStdout.code, onStdout.stdout, onStdout.stderr)
-	}
+			dir := t.TempDir()
 
-	if !strings.HasPrefix(onStdout.stdout, "<?xml") || !strings.HasSuffix(onStdout.stdout, "</svg>\n") {
-		t.Fatalf("standard output is not a whole SVG: %q", onStdout.stdout)
-	}
+			whole := func(svg string) bool {
+				return strings.HasPrefix(svg, "<?xml") && strings.HasSuffix(svg, "</svg>\n")
+			}
 
-	if !strings.HasPrefix(onStdout.stderr, "dot: ") || !strings.Contains(onStdout.stderr, "bad label format") {
-		t.Fatalf("stderr does not carry Graphviz's message: %q", onStdout.stderr)
-	}
+			onStdout := dot(t, dir, tc.text, "-Tsvg")
+			if onStdout.code != 1 || whole(onStdout.stdout) != tc.written || (!tc.written && onStdout.stdout != "") {
+				t.Fatalf(
+					"exit %d, stdout %q; want 1 and a whole SVG: %t",
+					onStdout.code,
+					firstBytes([]byte(onStdout.stdout)),
+					tc.written,
+				)
+			}
 
-	out := filepath.Join(dir, "out.svg")
-	if err := os.WriteFile(out, []byte("previous"), 0o600); err != nil {
-		t.Fatal(err)
-	}
+			if !strings.HasPrefix(onStdout.stderr, "dot: ") || !strings.Contains(onStdout.stderr, tc.said) ||
+				strings.Contains(onStdout.stderr, tc.unsaid) {
+				t.Fatalf("stderr is %q, want Graphviz's message %q and no %q", onStdout.stderr, tc.said, tc.unsaid)
+			}
 
-	toFile := dot(t, dir, reported, "-Tsvg", "-o", out)
-	if toFile.code != 1 {
-		t.Fatalf("-o: exit %d, want 1\nstdout %q\nstderr %q", toFile.code, toFile.stdout, toFile.stderr)
-	}
+			out := filepath.Join(dir, "out.svg")
+			if err := os.WriteFile(out, []byte(previous), 0o600); err != nil {
+				t.Fatal(err)
+			}
 
-	if toFile.stdout != "" || toFile.stderr != onStdout.stderr {
-		t.Fatalf("-o: stdout %q, stderr %q, want none and %q", toFile.stdout, toFile.stderr, onStdout.stderr)
-	}
+			toFile := dot(t, dir, tc.text, "-Tsvg", "-o", out)
+			if toFile.code != 1 || toFile.stdout != "" || toFile.stderr != onStdout.stderr {
+				t.Fatalf("-o: exit %d, stdout %q, stderr %q; want 1, none and %q",
+					toFile.code, toFile.stdout, toFile.stderr, onStdout.stderr)
+			}
 
-	written, err := os.ReadFile(out)
-	if err != nil {
-		t.Fatal(err)
-	}
+			want := previous
+			if tc.written {
+				want = onStdout.stdout
+			}
 
-	if string(written) != onStdout.stdout {
-		t.Fatalf("-o holds %q, want the rendering standard output got", firstBytes(written))
-	}
+			if written, err := os.ReadFile(out); err != nil || string(written) != want {
+				t.Fatalf("-o holds %q (%v), want %q", firstBytes(written), err, firstBytes([]byte(want)))
+			}
 
-	if n := len(names(t, dir)); n != 1 {
-		t.Fatalf("%d entries beside the output, want 1", n)
+			if n := len(names(t, dir)); n != 1 {
+				t.Fatalf("%d entries beside the output, want 1", n)
+			}
+
+			t.Run("as Graphviz's dot has it", func(t *testing.T) {
+				svg, err := native(t, nativeDot(t), tc.text, "-Tsvg")
+				if said := nativeStderr(err); !strings.Contains(said, tc.said) || strings.Contains(said, tc.unsaid) {
+					t.Errorf("the native dot says %q, want %q and no %q", said, tc.said, tc.unsaid)
+				}
+
+				if exitCode(err) != 1 || whole(string(svg)) != tc.written || (!tc.written && len(svg) != 0) {
+					t.Errorf("the native dot exits %d with %q, want 1 and a whole SVG: %t",
+						exitCode(err), firstBytes(svg), tc.written)
+				}
+			})
+		})
 	}
 }

@@ -26,7 +26,7 @@ test: oracle
 security: do::security::default
 
 # The oracle of the tests that hold the command to Graphviz's own dot: the
-# native dot forkcloser/testbin builds, unpatched, pinned per platform in
+# native dot packcloser/graphviz builds, unpatched, pinned per platform in
 # pins.yaml (dot-<os>-<arch>) and verified against its digest. It lands in
 # build/oracle/graphviz-<os>-<arch>. A platform with no pin gets nothing, and
 # the tests take the dot DOT_ORACLE names or skip.
