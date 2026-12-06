@@ -312,8 +312,8 @@ func TestVersionIsGraphvizsLine(t *testing.T) {
 	t.Run("the release is the engine's", func(t *testing.T) {
 		t.Parallel()
 
-		if pin := enginePin(t); match[1] != pin {
-			t.Errorf("-V names Graphviz %s, the engine is built from %s", match[1], pin)
+		if release := engineRelease(t); match[1] != release {
+			t.Errorf("-V names Graphviz %s, the engine is built from %s", match[1], release)
 		}
 	})
 
