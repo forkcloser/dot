@@ -10,13 +10,11 @@ package main
 // Graphviz differ on text metrics and on the force-directed engines, and
 // the engine is go-graphviz's to hold. The native half is local only: it
 // skips unless DOT_ORACLE names a Graphviz dot whose major.minor is the
-// engine's, read from go-graphviz's pins.yaml at the module built with.
+// engine's, which the engine answers itself.
 
 import (
 	"bytes"
 	"os"
-	"path/filepath"
-	"regexp"
 	"slices"
 	"strings"
 	"testing"
@@ -114,27 +112,17 @@ func TestFlagsReachTheEngine(t *testing.T) {
 	}
 }
 
-// enginePin is the Graphviz release the engine embeds, from go-graphviz's
-// pins.yaml at the module the command builds with.
-func enginePin(t *testing.T) string {
+// engineRelease is the Graphviz release the engine embeds, as the engine
+// answers it.
+func engineRelease(t *testing.T) string {
 	t.Helper()
 
-	out, err := child(t, "go", "list", "-m", "-f", "{{.Dir}}", "github.com/forkcloser/go-graphviz").Output()
+	release, err := graphviz.Version()
 	if err != nil {
-		t.Skipf("the engine module's directory: %v", err)
+		t.Fatalf("the engine's Graphviz release: %v", err)
 	}
 
-	pins, err := os.ReadFile(filepath.Join(strings.TrimSpace(string(out)), "pins.yaml"))
-	if err != nil {
-		t.Skipf("the engine's pins: %v", err)
-	}
-
-	match := regexp.MustCompile(`(?s)- name: graphviz\n.*?\n\s+version: (\S+)`).FindSubmatch(pins)
-	if match == nil {
-		t.Skip("no graphviz pin in the engine's pins.yaml")
-	}
-
-	return string(match[1])
+	return release
 }
 
 func majorMinor(version string) string {
@@ -179,17 +167,17 @@ func nativeDot(t *testing.T) string {
 		}
 	}
 
-	pin := enginePin(t)
-	if os.Getenv("DOT_ORACLE_REQUIRED") != "" && version != pin {
+	release := engineRelease(t)
+	if os.Getenv("DOT_ORACLE_REQUIRED") != "" && version != release {
 		t.Fatalf(
 			"the native dot is Graphviz %s, the engine %s: the dot-<os>-<arch> pins move with the engine",
 			version,
-			pin,
+			release,
 		)
 	}
 
-	if majorMinor(version) != majorMinor(pin) {
-		t.Skipf("the native dot is %s, the engine %s", version, pin)
+	if majorMinor(version) != majorMinor(release) {
+		t.Skipf("the native dot is %s, the engine %s", version, release)
 	}
 
 	return path
