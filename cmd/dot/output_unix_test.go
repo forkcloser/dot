@@ -3,13 +3,51 @@
 package main
 
 import (
-	"io"
+	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
+	"sync"
 	"syscall"
 	"testing"
+	"time"
 )
+
+// drain reads what comes to a pipe opened not to block, until over is closed
+// and the pipe is empty.
+func drain(fd int, over <-chan struct{}) ([]byte, error) {
+	var (
+		data []byte
+		last bool
+	)
+
+	buf := make([]byte, 4096)
+
+	for {
+		n, err := syscall.Read(fd, buf)
+		if n > 0 {
+			data = append(data, buf[:n]...)
+
+			continue
+		}
+
+		// Nothing to read: no writer yet or none left (0), or one that has
+		// written nothing more (EAGAIN).
+		if err != nil && !errors.Is(err, syscall.EAGAIN) && !errors.Is(err, syscall.EINTR) {
+			return data, err
+		}
+
+		if last {
+			return data, nil
+		}
+
+		select {
+		case <-over:
+			last = true
+		case <-time.After(time.Millisecond):
+		}
+	}
+}
 
 // unixOutputCases are the cases of where -o writes that need a device, a
 // pipe or a file mode.
@@ -34,29 +72,39 @@ func unixOutputCases() []outputCase {
 				t.Skipf("no named pipe here: %v", err)
 			}
 
+			// The reader never waits on the pipe, neither to open it nor for
+			// its end: under load macOS has left a reader in its open for
+			// good that a command had opened the pipe for, written to and
+			// closed, and has left one in its read with every writer gone.
+			// What the command wrote is in the pipe once it has exited, which
+			// is when the check is made.
+			fd, err := syscall.Open(pipe, syscall.O_RDONLY|syscall.O_NONBLOCK|syscall.O_CLOEXEC, 0)
+			if err != nil {
+				t.Fatal(err)
+			}
+
 			type read struct {
 				data []byte
 				err  error
 			}
 
+			over := make(chan struct{})
 			done := make(chan read, 1)
+			exited := sync.OnceFunc(func() { close(over) })
+
+			t.Cleanup(exited)
 
 			go func() {
-				file, err := os.Open(pipe)
-				if err != nil {
-					done <- read{nil, err}
-
-					return
-				}
-
-				data, err := io.ReadAll(file)
-				_ = file.Close()
+				data, err := drain(fd, over)
+				_ = syscall.Close(fd)
 
 				done <- read{data, err}
 			}()
 
 			return pipe, func(t *testing.T) {
 				t.Helper()
+
+				exited()
 
 				got := <-done
 				rendered(t, "the reader of the pipe", got.data, got.err)
