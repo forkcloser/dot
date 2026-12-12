@@ -580,6 +580,82 @@ func TestGraphvizsDotSplitsSeveralGraphsUnderO(t *testing.T) {
 	}
 }
 
+// A line ends with a line feed alone on every platform: in a text format,
+// on standard output and at -o, and in what the command says. On Windows
+// Graphviz's dot ends each with a carriage return and a line feed, its
+// streams being in the C library's text mode, which is not followed; the
+// native dot is held to it, so that a release that does otherwise is
+// noticed.
+func TestALineEndsWithALineFeedAlone(t *testing.T) {
+	t.Parallel()
+
+	const noGraph = "digraph { a -> }\n"
+
+	dir := t.TempDir()
+	out := filepath.Join(dir, "out.gv")
+
+	drew := dot(t, dir, graph, "-Tdot")
+	failed := dot(t, dir, noGraph, "-Tdot")
+	toFile := dot(t, dir, graph, "-Tdot", "-o", out)
+
+	written, err := os.ReadFile(out)
+	if err != nil || toFile.code != 0 {
+		t.Fatalf("-o: exit %d, %v", toFile.code, err)
+	}
+
+	for what, text := range map[string]string{
+		"standard output":          drew.stdout,
+		"the file at -o":           string(written),
+		"what is said of an error": failed.stderr,
+	} {
+		if !strings.Contains(text, "\n") || strings.Contains(text, "\r") {
+			t.Errorf("%s is %q, want lines that end with a line feed alone", what, text)
+		}
+	}
+
+	t.Run("what Graphviz's dot does", func(t *testing.T) {
+		t.Parallel()
+
+		path := nativeDot(t)
+		windows := runtime.GOOS == "windows"
+
+		// Run as it writes, not through native, which gives its lines
+		// this command's endings.
+		drawing := child(t, path, "-Tdot")
+		drawing.Stdin = strings.NewReader(graph)
+
+		raw, err := drawing.Output()
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		failing := child(t, path, "-Tdot")
+		failing.Stdin = strings.NewReader(noGraph)
+
+		var said []byte
+
+		if _, err := failing.Output(); err != nil {
+			if exit, ok := errors.AsType[*exec.ExitError](err); ok {
+				said = exit.Stderr
+			}
+		}
+
+		for what, text := range map[string][]byte{"its standard output": raw, "what it says of an error": said} {
+			lines, returned := bytes.Count(text, []byte("\n")), bytes.Count(text, []byte("\r\n"))
+
+			want := 0
+			if windows {
+				want = lines
+			}
+
+			if lines == 0 || returned != want || bytes.Count(text, []byte("\r")) != want {
+				t.Errorf("the native dot: %s is %q, want a carriage return before each line feed on Windows"+
+					" and none anywhere else", what, text)
+			}
+		}
+	})
+}
+
 // A text with no graph in it, empty, blank or comments alone, is nothing to
 // draw and no failure, as with Graphviz's dot: exit 0, nothing on either
 // stream, and with -o no file made and the one at the path left as it was.
