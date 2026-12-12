@@ -2,12 +2,15 @@ package main
 
 import (
 	"bytes"
+	"errors"
+	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/forkcloser/go-graphviz"
+	"github.com/forkcloser/go-graphviz/gvc"
 )
 
 const sample = "digraph G { a -> b; b -> c; a -> c }"
@@ -259,5 +262,85 @@ func TestFailedRenderLeavesOutputAlone(t *testing.T) {
 		}
 
 		t.Errorf("leftover files beside the output: %v", names)
+	}
+}
+
+// refusingWriter is an output that takes nothing.
+type refusingWriter struct{}
+
+var errRefused = errors.New("refused")
+
+func (refusingWriter) Write([]byte) (int, error) { return 0, errRefused }
+
+// TestOneSaysWhatTheOutputGot: one reports whether out has the graph's
+// rendering, which is what decides that a file is made at -o, and leaves no
+// layout on the graph, whatever became of it: a graph that still had one
+// would be rendered by a second render, and one that has none is refused.
+func TestOneSaysWhatTheOutputGot(t *testing.T) {
+	t.Parallel()
+
+	ctx := t.Context()
+
+	engine, err := gvc.New(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Cleanup(func() { _ = engine.Close() })
+
+	opt := options{layout: graphviz.DOT, format: graphviz.SVG}
+
+	for name, tc := range map[string]struct {
+		text     string
+		refuse   bool
+		rendered bool
+		reported bool
+		stage    string
+	}{
+		"a graph with nothing wrong":           {text: `digraph { a -> b }`, rendered: true},
+		"a layout that reports":                {text: `digraph { n [shape=record, label="{a|"] }`, reported: true, stage: "layout: "},
+		"a render that reports":                {text: `digraph { a -> b [style="dashed(1"] }`, rendered: true, reported: true, stage: "render: "},
+		"a rendering the output does not take": {text: `digraph { a -> b }`, refuse: true, stage: "render: "},
+	} {
+		graph, err := graphviz.ParseBytes([]byte(tc.text))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		var (
+			got bytes.Buffer
+			out io.Writer = &got
+		)
+
+		if tc.refuse {
+			out = refusingWriter{}
+		}
+
+		rendered, err := one(ctx, engine, graph, opt, out)
+
+		if rendered != tc.rendered || (err != nil) != (tc.stage != "") {
+			t.Errorf("%s: rendered %t with %v, want %t and an error: %t",
+				name, rendered, err, tc.rendered, tc.stage != "")
+		}
+
+		if err != nil && (!strings.HasPrefix(err.Error(), tc.stage) || errors.Is(err, gvc.ErrReported) != tc.reported ||
+			errors.Is(err, errRefused) != tc.refuse) {
+			t.Errorf("%s: the error is %v, want it to begin %q", name, err, tc.stage)
+		}
+
+		if whole := bytes.HasPrefix(got.Bytes(), []byte("<?xml")); whole != tc.rendered {
+			t.Errorf("%s: the output has a rendering: %t, want %t", name, whole, tc.rendered)
+		}
+
+		// No layout is left on the graph: Graphviz has nothing to render.
+		var again bytes.Buffer
+		if err = engine.RenderData(ctx, graph, string(opt.format), &again); err == nil || again.Len() != 0 {
+			t.Errorf("%s: the graph is rendered a second time (%d bytes, %v): its layout was not freed",
+				name, again.Len(), err)
+		}
+
+		if err = graph.Close(); err != nil {
+			t.Error(err)
+		}
 	}
 }
