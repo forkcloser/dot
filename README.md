@@ -79,6 +79,9 @@ These differences from Graphviz's `dot` are kept on purpose:
 - With `-o` and several graphs the file holds every rendering, as standard
   output does, where Graphviz's `dot` writes the first into the file and the
   others to standard output.
+- A line ends with a line feed on every platform: in a text format, on
+  standard output or at `-o`, and in what the command says. On Windows,
+  Graphviz's `dot` ends each with a carriage return and a line feed.
 
 ```
 go tool pprof -dot cpu.prof | dot -Tpng -o profile.png
