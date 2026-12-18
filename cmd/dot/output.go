@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/forkcloser/go-xos"
+	"go.farcloser.world/xos"
 )
 
 // output is the file -o names, written as Graphviz's dot writes it wherever

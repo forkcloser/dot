@@ -22,9 +22,10 @@ import (
 	"runtime/debug"
 	"strings"
 
+	"go.farcloser.world/xos"
+
 	"github.com/forkcloser/go-graphviz"
 	"github.com/forkcloser/go-graphviz/gvc"
-	"github.com/forkcloser/go-xos"
 )
 
 const usage = `usage: dot [-K engine] [-T format] [-o path] [input]

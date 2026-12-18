@@ -4,7 +4,7 @@ import (
 	"os"
 	"syscall"
 
-	"github.com/forkcloser/go-xos"
+	"go.farcloser.world/xos"
 )
 
 // keepsItsFile reports whether the regular file at path has to stay the
