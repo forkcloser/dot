@@ -1,0 +1,10 @@
+description: "A Graphviz dot command as one static Go binary: Graphviz compiled to WebAssembly, with no C toolchain, no system packages and no Graphviz installation"
+topics:
+  - cli
+  - dot
+  - go
+  - golang
+  - graphviz
+  - visualization
+  - wasm
+  - wazero
