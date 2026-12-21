@@ -44,6 +44,11 @@ cannot read) is written whole. An input with no graph in it, empty or
 comments alone, is nothing to draw: status 0 and nothing written, no output
 file made or replaced.
 
+A warning of Graphviz's (a style, a shape, an arrow or a color it does not
+know) is printed on standard error in the words of Graphviz's `dot`, and
+changes neither the rendering nor the status. One that names the input calls
+it `input`, where Graphviz's `dot` gives its name.
+
 An input may hold several graphs. Each is drawn, one after the other, to
 standard output or into the `-o` file. A part that does not parse ends the
 drawing with status 1, the graphs before it written; a graph that fails, or
