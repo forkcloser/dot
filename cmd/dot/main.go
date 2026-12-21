@@ -413,5 +413,9 @@ func drawToFile(ctx context.Context, opt options, src []byte, stderr io.Writer) 
 }
 
 func main() {
+	// Set here and not in run: the writer is the process's, and the tests
+	// call run several at once, each with a standard error of its own.
+	graphviz.SetWarningWriter(os.Stderr)
+
 	os.Exit(run(os.Args[1:], os.Stdin, os.Stdout, os.Stderr))
 }
