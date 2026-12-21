@@ -54,13 +54,8 @@ the status is 1.
 written through and stays a link, a device or a pipe is written to, every
 name of a file sees the new content, an existing file keeps its mode, its
 owner and its group, a new one takes the umask's mode, and a file that may
-not be written is refused. Where none of that is at stake (a path with
-nothing at it, or a file with one name that is the user's, whose mode is its
-permissions alone, in a directory a file can be made in) the renderings go to
-a temporary file beside the output that is renamed onto it once the drawing
-is over, so an interrupt or a full disk leaves what was at the path as it
-was. A file replaced that way does not keep its extended attributes nor an
-access control list set on it, which Graphviz's `dot` keeps.
+not be written is refused. The file is written where it is: an interrupt or a
+full disk leaves it cut short.
 
 These differences from Graphviz's `dot` are kept on purpose:
 

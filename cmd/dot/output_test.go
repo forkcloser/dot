@@ -8,14 +8,12 @@ package main
 import (
 	"bytes"
 	"errors"
-	"fmt"
 	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 )
 
 // rendered fails the test unless data is an SVG rendering, whole and with
@@ -192,148 +190,14 @@ func TestOutputIsWrittenAsGraphvizsDotWritesIt(t *testing.T) {
 	}
 }
 
-// Where the renderings go to a temporary file, what is at the path is as
-// it was until the drawing is over: a command killed while it draws leaves
-// the file there whole, or no file where there was none, where one that
-// wrote in place would leave a file cut short.
-func TestAKilledDrawingLeavesThePathAsItWas(t *testing.T) {
-	t.Parallel()
-
-	const (
-		previous = "previous"
-		// Enough graphs that the drawing outlasts the test's look at it.
-		many = 20000
-	)
-
-	// holds says what is wrong with the file at path, which is to hold
-	// previous; nothing when it does.
-	holds := func(path string) string {
-		if data, err := os.ReadFile(path); err != nil || string(data) != previous {
-			return fmt.Sprintf("%s holds %q (%v), want it as it was", filepath.Base(path), firstBytes(data), err)
-		}
-
-		return ""
-	}
-
-	for name, setUp := range map[string]func(t *testing.T, dir string) (out string, wrong func() string){
-		"over a file": func(t *testing.T, dir string) (string, func() string) {
-			t.Helper()
-
-			out := filepath.Join(dir, "out.svg")
-			if err := os.WriteFile(out, []byte(previous), 0o600); err != nil {
-				t.Fatal(err)
-			}
-
-			return out, func() string { return holds(out) }
-		},
-		"through a symbolic link": func(t *testing.T, dir string) (string, func() string) {
-			t.Helper()
-
-			target, link := filepath.Join(dir, "target.svg"), filepath.Join(dir, "link.svg")
-			if err := os.WriteFile(target, []byte(previous), 0o600); err != nil {
-				t.Fatal(err)
-			}
-
-			if err := os.Symlink("target.svg", link); err != nil {
-				t.Skipf("no symbolic link here: %v", err)
-			}
-
-			return link, func() string {
-				if info, err := os.Lstat(link); err != nil || info.Mode()&fs.ModeSymlink == 0 {
-					return fmt.Sprintf("the link is no longer one: %v, %v", info, err)
-				}
-
-				return holds(target)
-			}
-		},
-		"where nothing is": func(_ *testing.T, dir string) (string, func() string) {
-			out := filepath.Join(dir, "out.svg")
-
-			return out, func() string {
-				if _, err := os.Lstat(out); !errors.Is(err, fs.ErrNotExist) {
-					return fmt.Sprintf("something is at the path (%v), want nothing", err)
-				}
-
-				return ""
-			}
-		},
-	} {
-		t.Run(name, func(t *testing.T) {
-			t.Parallel()
-
-			dir := t.TempDir()
-			out, wrong := setUp(t, dir)
-
-			before, err := os.ReadDir(dir)
-			if err != nil {
-				t.Fatal(err)
-			}
-
-			cmd := child(t, binary, "-Tsvg", "-o", out)
-			cmd.Dir = dir
-			cmd.Stdin = strings.NewReader(strings.Repeat(graph, many))
-
-			if err := cmd.Start(); err != nil {
-				t.Fatal(err)
-			}
-
-			ended := make(chan error, 1)
-
-			go func() { ended <- cmd.Wait() }()
-
-			asItWas := func(when string) {
-				t.Helper()
-
-				if what := wrong(); what != "" {
-					_ = cmd.Process.Kill()
-
-					t.Fatalf("%s: %s", when, what)
-				}
-			}
-
-			// The command is drawing once something new is in the
-			// directory: its temporary file.
-			for drawing := false; !drawing; time.Sleep(time.Millisecond) {
-				select {
-				case err := <-ended:
-					t.Fatalf("the command ended before it was seen drawing: %v", err)
-				default:
-				}
-
-				asItWas("before the first rendering")
-
-				entries, err := os.ReadDir(dir)
-				if err != nil {
-					t.Fatal(err)
-				}
-
-				drawing = len(entries) > len(before)
-			}
-
-			asItWas("while the command draws")
-
-			if err := cmd.Process.Kill(); err != nil {
-				t.Fatal(err)
-			}
-
-			if err := <-ended; err == nil {
-				t.Error("the command ended with status 0, killed as it was")
-			}
-
-			asItWas("after the command was killed")
-		})
-	}
-}
-
-// An output that cannot be made is an error in the user's own terms: the
-// path given, not a temporary file's beside it.
+// An output that cannot be made is an error that names the path as given.
 func TestAnOutputThatCannotBeMadeIsNamedAsGiven(t *testing.T) {
 	t.Parallel()
 
 	out := filepath.Join("nowhere", "out.svg")
 
 	got := dot(t, t.TempDir(), graph, "-Tsvg", "-o", out)
-	if got.code != statusFailed || !strings.Contains(got.stderr, out) || strings.Contains(got.stderr, ".out.svg.") {
+	if got.code != statusFailed || !strings.Contains(got.stderr, out) {
 		t.Errorf("exit %d, stderr %q; want 1 and an error that names %s", got.code, got.stderr, out)
 	}
 }

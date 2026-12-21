@@ -326,7 +326,7 @@ func (r *recorder) Write(p []byte) (int, error) {
 func read(opt options, stdin io.Reader) ([]byte, error) {
 	if opt.named && opt.input != "-" {
 		// Read whole and closed here, not held open through the render:
-		// with -o naming the input, the rendering is renamed over it.
+		// with -o naming the input, the rendering is written over it.
 		//nolint:wrapcheck // os's *PathError already names the operation and the path
 		return xos.ReadFile(opt.input)
 	}
@@ -396,16 +396,11 @@ func run(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 func drawToFile(ctx context.Context, opt options, src []byte, stderr io.Writer) (int, error) {
 	out := &output{path: opt.output}
 
-	// Whatever is not finished is given up: after a write that failed,
-	// what the temporary file holds is not to reach the path.
-	defer out.discard()
-
 	wrote, status := draw(ctx, opt, src, out, stderr)
-	if !wrote {
-		return status, nil
-	}
 
-	if err := out.finish(); err != nil {
+	// Closed whatever the drawing did. Its error counts when the file got
+	// its renderings: a write that failed has said its own.
+	if err := out.close(); err != nil && wrote {
 		return statusFailed, err
 	}
 
