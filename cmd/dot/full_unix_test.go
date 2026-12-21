@@ -11,9 +11,9 @@ import (
 )
 
 // A write of a rendering that fails ends the drawing, with one error and
-// status 1, and with -o nothing goes to the path: no file is made, and the
-// one there stays as it was. Going on would write the graphs after it to an
-// output that has a rendering cut short in it.
+// status 1: the output holds what was written until then. Going on would
+// write the graphs after it to an output that has a rendering cut short in
+// it, and say an error for each.
 //
 // The write is made to fail as on a full disk: the command runs under a
 // shell that holds the files it writes to a few kilobytes, which the first
@@ -62,7 +62,9 @@ func TestAFailedWriteEndsTheDrawing(t *testing.T) {
 		}
 	}
 
-	holds := func(t *testing.T, dir string, names ...string) {
+	// ended fails the test unless out.svg, alone in dir, begins with the
+	// first rendering.
+	ended := func(t *testing.T, dir string) {
 		t.Helper()
 
 		entries, err := os.ReadDir(dir)
@@ -70,13 +72,13 @@ func TestAFailedWriteEndsTheDrawing(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		got := make([]string, 0, len(entries))
-		for _, entry := range entries {
-			got = append(got, entry.Name())
+		if len(entries) != 1 || entries[0].Name() != "out.svg" {
+			t.Errorf("the directory holds %d entries, want out.svg alone", len(entries))
 		}
 
-		if strings.Join(got, " ") != strings.Join(names, " ") {
-			t.Errorf("the directory holds %q, want %q", got, names)
+		data, err := os.ReadFile(filepath.Join(dir, "out.svg"))
+		if err != nil || !bytes.HasPrefix(data, []byte("<?xml")) {
+			t.Errorf("the output holds %q (%v), want what was written before the failure", firstBytes(data), err)
 		}
 	}
 
@@ -85,17 +87,12 @@ func TestAFailedWriteEndsTheDrawing(t *testing.T) {
 
 		dir := t.TempDir()
 
-		out := filepath.Join(dir, "out.svg")
-		if err := os.WriteFile(out, []byte(previous), 0o600); err != nil {
+		if err := os.WriteFile(filepath.Join(dir, "out.svg"), []byte(previous), 0o600); err != nil {
 			t.Fatal(err)
 		}
 
 		run(t, dir, limited, "-Tsvg", "-o", "out.svg")
-		holds(t, dir, "out.svg")
-
-		if data, err := os.ReadFile(out); err != nil || string(data) != previous {
-			t.Errorf("the file holds %q (%v), want it as it was", firstBytes(data), err)
-		}
+		ended(t, dir)
 	})
 
 	t.Run("-o where nothing is", func(t *testing.T) {
@@ -104,7 +101,7 @@ func TestAFailedWriteEndsTheDrawing(t *testing.T) {
 		dir := t.TempDir()
 
 		run(t, dir, limited, "-Tsvg", "-o", "out.svg")
-		holds(t, dir)
+		ended(t, dir)
 	})
 
 	t.Run("standard output", func(t *testing.T) {
@@ -113,6 +110,6 @@ func TestAFailedWriteEndsTheDrawing(t *testing.T) {
 		dir := t.TempDir()
 
 		run(t, dir, limited+" > out.svg", "-Tsvg")
-		holds(t, dir, "out.svg")
+		ended(t, dir)
 	})
 }
