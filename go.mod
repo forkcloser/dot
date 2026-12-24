@@ -4,7 +4,7 @@ go 1.27.0
 
 require (
 	github.com/forkcloser/go-graphviz v0.6.1-0.20261223133009-1f0f4e038312
-	go.farcloser.world/xos v1.0.0-rc.1.0.20261218041943-1ef59e0080c0
+	go.farcloser.world/xos v1.0.0-rc.2
 )
 
 require (
