@@ -1,5 +1,5 @@
-github.com/forkcloser/go-graphviz v0.6.1-0.20261223133009-1f0f4e038312 h1:VoFd57n5ve8fxsQqXi724puEQ7By7uzBxOMWyIERPUs=
-github.com/forkcloser/go-graphviz v0.6.1-0.20261223133009-1f0f4e038312/go.mod h1:mD8zWu/tqUq2+jcoSY6sHafB56BtHj3u9CiUmssFo+o=
+github.com/forkcloser/go-graphviz v0.6.1-0.20261224072742-df398cb5cacb h1:4gygbxQGWNUPIIuQ34Wb+3o40T9+eQ8xnkSbX3wau10=
+github.com/forkcloser/go-graphviz v0.6.1-0.20261224072742-df398cb5cacb/go.mod h1:e7O6LW5z2HqUmB1AMI6haImkFCCp9fAqkNl1SIkj0do=
 github.com/tetratelabs/wazero v1.12.0 h1:DuWcpNu/FzgEXgGBDp8J1Spc+CWOvvtvVyjKlaZopYU=
 github.com/tetratelabs/wazero v1.12.0/go.mod h1:LvKtzl2RqO4gyF27BiXU+nKAjcV8f38U+kP/q2vgxh0=
 go.farcloser.world/filesystem v0.0.0-20261223080325-26492b042f76 h1:4HKeppZxtYLAZkRUkr48B6YFk4ePchCOUiTLQ8yKeC0=
