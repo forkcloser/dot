@@ -16,54 +16,54 @@ pins:
     renovate: github-releases packcloser/graphviz
     extract-version: ^v(?<version>.+)$
     versioning: regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)$
-    version: 16.1.2.2
+    version: 16.1.3.1
     url: https://github.com/packcloser/graphviz/releases/download/v${version}/graphviz-linux-amd64.tar.gz
     verify: github-attestation packcloser/graphviz farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 16.1.2.2
-      source: 7de6ccdcdbf743151c34aab81f4ad3ea421523b4fab6c237824a67c1953faa05
-      sha256: e382c123be8a20b3912cfbf654f3401b82e77d78e15032201b8f6bd5a47c3deb
+      version: 16.1.3.1
+      source: af3ca77a678a084f91d412cffa5012f3dd764f48c6c383ceb5d15396aadfa0b9
+      sha256: 8e57dfceb83f9547104a2a86b7f1af414f28042109126d72ab54488f6d087320
   - name: dot-linux-arm64
     renovate: github-releases packcloser/graphviz
     extract-version: ^v(?<version>.+)$
     versioning: regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)$
-    version: 16.1.2.2
+    version: 16.1.3.1
     url: https://github.com/packcloser/graphviz/releases/download/v${version}/graphviz-linux-arm64.tar.gz
     verify: github-attestation packcloser/graphviz farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 16.1.2.2
-      source: 3f68de8ba32a5ec8aa65b148bd333e383e98008957d60e3d7bae32580ed46219
-      sha256: 694b94c74e5de3a15162d5241b086f74ad95a50eb525891e030aa4515a5b8e04
+      version: 16.1.3.1
+      source: 07b7c8448b73188bf7eb6a98d6dfda4facea11c961112c579020148681a237eb
+      sha256: 960788be77afee0c9441a2afcaf9632991c6c1d97d6b335c46982b51dd503dd7
   - name: dot-darwin-arm64
     renovate: github-releases packcloser/graphviz
     extract-version: ^v(?<version>.+)$
     versioning: regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)$
-    version: 16.1.2.2
+    version: 16.1.3.1
     url: https://github.com/packcloser/graphviz/releases/download/v${version}/graphviz-darwin-arm64.tar.gz
     verify: github-attestation packcloser/graphviz farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 16.1.2.2
-      source: 9e193a7e2d3b8e32e74c9a816bbb5280fe4eb4234712e9803d0919497eab1415
-      sha256: 298bc666b7dbad12316cd59578bb5238daeb311b5ffd2206598e5ce8fed77ca9
+      version: 16.1.3.1
+      source: 4389ce5190174edf5be8f7ee8cfa4d08d17368d3e12e823dbced875254f68eab
+      sha256: 41920edf8b8da54d3aa369d57c4e5b76bf45869942b097b2e456f3b5d687ba5a
   - name: dot-windows-amd64
     renovate: github-releases packcloser/graphviz
     extract-version: ^v(?<version>.+)$
     versioning: regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)$
-    version: 16.1.2.2
+    version: 16.1.3.1
     url: https://github.com/packcloser/graphviz/releases/download/v${version}/graphviz-windows-amd64.tar.gz
     verify: github-attestation packcloser/graphviz farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 16.1.2.2
-      source: 8a9d7a69cad378784976a18caae99f1dc0663b7d34c29030f538dd7cdc4b9aa1
-      sha256: e83a6dd8efe4cdf0d73fc01d5253d6818fef0c6346e87a92ffe1c36eacac2e46
+      version: 16.1.3.1
+      source: 4e1fd81792a2b0572f9a4ff552b274a07d4f519c0301827d25d86cd2d653995e
+      sha256: c52bba4ecc374813897ffbf545bbb7267d9f8c68bdc7b3e30f9ce266ca274abc
   - name: dot-windows-arm64
     renovate: github-releases packcloser/graphviz
     extract-version: ^v(?<version>.+)$
     versioning: regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)\.(?<build>\d+)$
-    version: 16.1.2.2
+    version: 16.1.3.1
     url: https://github.com/packcloser/graphviz/releases/download/v${version}/graphviz-windows-arm64.tar.gz
     verify: github-attestation packcloser/graphviz farcloser/limen/.github/workflows/limen-release-matrix.yaml refs/tags/v${version}
     digest:
-      version: 16.1.2.2
-      source: 265eaeb1cb20df1ab148e592036818525abe0e2f3732439e50f14f86c5025e42
-      sha256: b3b65b7da2a46a3d60b08a1293eb167319fb6a8a8f08dd58674a1f08ef28e280
+      version: 16.1.3.1
+      source: f1e74a3c59057e914d7c364922f0a0bf3972ac18ee653639cf62df6145ce7acf
+      sha256: ddd47485d98669e46e39fe3171d8087d3790891a7114c43f22944635a8b68a5b
