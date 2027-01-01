@@ -3,7 +3,7 @@ module github.com/forkcloser/dot
 go 1.27.0
 
 require (
-	github.com/forkcloser/go-graphviz v0.6.1-0.20261229150540-650fd1566da6
+	github.com/forkcloser/go-graphviz v0.6.1-0.20270101214844-a6a554679935
 	go.farcloser.world/xos v1.0.0-rc.3
 )
 
